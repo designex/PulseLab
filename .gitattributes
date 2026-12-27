@@ -1,0 +1,8 @@
+# Keep shipped sources and embedded resources byte-identical on Windows.
+* -text
+*.md text eol=lf
+*.sha256 text eol=lf
+*.ico binary
+*.png binary
+*.gz binary
+

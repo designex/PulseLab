@@ -1,0 +1,205 @@
+[
+  {
+    "id": "asr",
+    "title": "Qwen3-ASR-1.7B",
+    "purpose": "转写歌词",
+    "folder": "Qwen3-ASR-1.7B",
+    "links": {
+      "ms": "https://modelscope.cn/models/Qwen/Qwen3-ASR-1.7B/resolve/master/",
+      "mirror": "https://hf-mirror.com/Qwen/Qwen3-ASR-1.7B/resolve/main/",
+      "hf": "https://huggingface.co/Qwen/Qwen3-ASR-1.7B/resolve/main/"
+    },
+    "files": [
+      {
+        "name": "generation_config.json",
+        "size": 142,
+        "sha256": "1da527824d81e07118facff437e03f2e24a23311e3bdeb2368973fe77e5f275c",
+        "remote": "generation_config.json"
+      },
+      {
+        "name": "preprocessor_config.json",
+        "size": 330,
+        "sha256": "45e120a4eda2c20c5d7f2ea9354e63536bf35e27aa573fb7cdf78017b378770d",
+        "remote": "preprocessor_config.json"
+      },
+      {
+        "name": "chat_template.json",
+        "size": 1161,
+        "sha256": "75a8cfca24f00de72d796fbfed6858fc9614ef3dabd8696684cc3bc03a9c58ff",
+        "remote": "chat_template.json"
+      },
+      {
+        "name": "config.json",
+        "size": 6194,
+        "sha256": "2e74a751548b8ad7d7526d29365ad8144c345d8b412b1152d25dc6698452712f",
+        "remote": "config.json"
+      },
+      {
+        "name": "tokenizer_config.json",
+        "size": 12487,
+        "sha256": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c",
+        "remote": "tokenizer_config.json"
+      },
+      {
+        "name": "model.safetensors.index.json",
+        "size": 64821,
+        "sha256": "f994739fe38e5210b9e3e8ce6c6307315e2ceac3cb630e7b7414d69dce520f60",
+        "remote": "model.safetensors.index.json"
+      },
+      {
+        "name": "merges.txt",
+        "size": 1671853,
+        "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+        "remote": "merges.txt"
+      },
+      {
+        "name": "vocab.json",
+        "size": 2776833,
+        "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+        "remote": "vocab.json"
+      },
+      {
+        "name": "model-00002-of-00002.safetensors",
+        "size": 478200688,
+        "sha256": "6e0b9d9e09e2e0238e7ef3cc8a484ab387e91b90f1900bedf88bc92d7929ccfc",
+        "remote": "model-00002-of-00002.safetensors"
+      },
+      {
+        "name": "model-00001-of-00002.safetensors",
+        "size": 4220320824,
+        "sha256": "a4cd1f1a04d90b757dc7f7dd26254e69a013b19e80efe590a83c6a3bde8608d6",
+        "remote": "model-00001-of-00002.safetensors"
+      }
+    ]
+  },
+  {
+    "id": "align",
+    "title": "Qwen3-ForcedAligner-0.6B",
+    "purpose": "字词时间对齐",
+    "folder": "Qwen3-ForcedAligner-0.6B",
+    "links": {
+      "ms": "https://modelscope.cn/models/Qwen/Qwen3-ForcedAligner-0.6B/resolve/master/",
+      "mirror": "https://hf-mirror.com/Qwen/Qwen3-ForcedAligner-0.6B/resolve/main/",
+      "hf": "https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B/resolve/main/"
+    },
+    "files": [
+      {
+        "name": "generation_config.json",
+        "size": 115,
+        "sha256": "948d089b23bca1d214e768d59c4438365665f52ec6d33678f4062206b3fbbb8c",
+        "remote": "generation_config.json"
+      },
+      {
+        "name": "preprocessor_config.json",
+        "size": 330,
+        "sha256": "45e120a4eda2c20c5d7f2ea9354e63536bf35e27aa573fb7cdf78017b378770d",
+        "remote": "preprocessor_config.json"
+      },
+      {
+        "name": "chat_template.json",
+        "size": 1161,
+        "sha256": "75a8cfca24f00de72d796fbfed6858fc9614ef3dabd8696684cc3bc03a9c58ff",
+        "remote": "chat_template.json"
+      },
+      {
+        "name": "config.json",
+        "size": 5982,
+        "sha256": "d616c65d46c4b90bdc651b0a0963ea932732241140f337f9bb6b0335a9c8ef09",
+        "remote": "config.json"
+      },
+      {
+        "name": "tokenizer_config.json",
+        "size": 12666,
+        "sha256": "3ab80063f8511deb9566e6ad438d17b7a6277fcffd52d92854112f19d36bd81c",
+        "remote": "tokenizer_config.json"
+      },
+      {
+        "name": "merges.txt",
+        "size": 1671853,
+        "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+        "remote": "merges.txt"
+      },
+      {
+        "name": "vocab.json",
+        "size": 2776833,
+        "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+        "remote": "vocab.json"
+      },
+      {
+        "name": "model.safetensors",
+        "size": 1835544544,
+        "sha256": "47831d0e82f96b20e9034dba01a075ee06436654719f6a68289e49f1b65ce0e7",
+        "remote": "model.safetensors"
+      }
+    ]
+  },
+  {
+    "id": "bs",
+    "title": "BS-RoFormer EP317",
+    "purpose": "人声分离",
+    "folder": "",
+    "links": {
+      "mirror": "https://hf-mirror.com/clementoeee/bs-roformer-ep317-onnx/resolve/main/",
+      "hf": "https://huggingface.co/clementoeee/bs-roformer-ep317-onnx/resolve/main/"
+    },
+    "files": [
+      {
+        "name": "bs.onnx",
+        "size": 644725043,
+        "sha256": "f478ec00943d1ea9c03af66bbf4f94d2e05dff28ba1348ec46836e7d05de8d53",
+        "remote": "bs_roformer_ep317.onnx"
+      }
+    ]
+  },
+  {
+    "id": "small",
+    "title": "Whisper Small",
+    "purpose": "转写与时间标记",
+    "folder": "",
+    "links": {
+      "openai": "https://openaipublic.azureedge.net/main/whisper/models/9ecf779972d90ba49c06d968637d720dd632c55bbf19d441fb42bf17a411e794/"
+    },
+    "files": [
+      {
+        "name": "small.pt",
+        "size": 483617219,
+        "sha256": "9ecf779972d90ba49c06d968637d720dd632c55bbf19d441fb42bf17a411e794",
+        "remote": "small.pt"
+      }
+    ]
+  },
+  {
+    "id": "large-v3",
+    "title": "Whisper Large-v3",
+    "purpose": "转写与时间标记",
+    "folder": "",
+    "links": {
+      "openai": "https://openaipublic.azureedge.net/main/whisper/models/e5b1a55b89c1367dacf97e3e19bfd829a01529dbfdeefa8caeb59b3f1b81dadb/"
+    },
+    "files": [
+      {
+        "name": "large-v3.pt",
+        "size": 3087371615,
+        "sha256": "e5b1a55b89c1367dacf97e3e19bfd829a01529dbfdeefa8caeb59b3f1b81dadb",
+        "remote": "large-v3.pt"
+      }
+    ]
+  },
+  {
+    "id": "sofa",
+    "title": "SOFA · 白烁普通话模型",
+    "purpose": "可选 · 仅限非商业用途",
+    "folder": "SOFA",
+    "links": {
+      "github": "https://github.com/BaiShuoQwQ/SOFA_Models/releases/download/SOFA_model_mandarin_byBaiShuo_v2.1/"
+    },
+    "files": [
+      {
+        "name": "SOFA_model_mandarin_byBaiShuo.zip",
+        "remote": "SOFA_model_mandarin_byBaiShuo.zip",
+        "size": 406097306,
+        "sha256": "3515726dd7761817cf0878eb23f9c29b58954ee68f2803529c1bac767efee5f3"
+      }
+    ]
+  }
+]
