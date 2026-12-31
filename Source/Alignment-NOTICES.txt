@@ -1,4 +1,4 @@
-﻿PulseLab 0.0.6
+﻿PulseLab 0.0.10
 
 Compressed Mandarin pronunciation table processed from pypinyin 0.55.0, https://github.com/mozillazg/python-pinyin
 The MIT License (MIT)
@@ -46,6 +46,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-SOFA Mandarin weights by Bai_Shuo are not bundled. Optional non-commercial model under CC BY-NC-SA 4.0. See the readme and data_providers.md inside the original model archive.
-https://github.com/BaiShuoQwQ/SOFA_Models/releases/tag/SOFA_model_mandarin_byBaiShuo_v2.1
-https://creativecommons.org/licenses/by-nc-sa/4.0/

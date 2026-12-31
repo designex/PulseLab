@@ -1,4 +1,4 @@
-﻿PulseLab v0.0.9 Portable • Windows x64
+﻿PulseLab v0.0.11 Portable • Windows x64
 
 Desktop runtime
 Microsoft WebView2 SDK 1.0.3537.50 (net462, win-x64 loader). Bundled Microsoft WebView2 Fixed Version Runtime x64 159.0.4402.78.
@@ -7,16 +7,11 @@ Original Microsoft CAB SHA-256 d54077f554cd2c9091184320396a4264dc21507c21c5985b4
 https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3537.50
 CPython 3.11.9 x64 including pip. PSF license and dependency notices are in the bundled Python distribution.
 https://www.nuget.org/packages/python/3.11.9
-Embedded local CPU fallback
-Transformers.js 3.5.2, ONNX Runtime Web, Xenova/whisper-tiny
-https://huggingface.co/Xenova/whisper-tiny
 Font and library notices accompany this file.
 
 Additional components retrieved only at the user's request and subject to their respective licenses
 https://github.com/QwenLM/Qwen3-ASR
-https://huggingface.co/Qwen/Qwen3-ASR-1.7B
 https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
-https://github.com/openai/whisper
 https://huggingface.co/clementoeee/bs-roformer-ep317-onnx
 BS-RoFormer ep317, ViperX, ONNX conversion by xycld and clementoeee. The model is partitioned locally to reduce memory usage.
 https://pytorch.org/

@@ -41,13 +41,8 @@ class ModelChecks(unittest.TestCase):
 
     def test_only_selected_files(self):
         api = self.api
-        for name, split, sofa, expected in (
-            ("qwen", False, False, {"asr", "align"}),
-            ("small", False, False, {"small"}),
-            ("large-v3", True, False, {"large-v3", "bs"}),
-            ("qwen", True, True, {"asr", "align", "bs", "sofa"}),
-        ):
-            plan = list(api.plan(dict(model=name, split=split, sofa=sofa, hub="ms")))
+        for split, expected in ((False, {"align"}), (True, {"align","bs"})):
+            plan = list(api.plan(dict(model="qwen", split=split, hub="mirror")))
             self.assertEqual({r["code"] for r in plan}, expected)
             self.assertEqual(len(plan), len({x["dest"] for x in plan}))
             for item in plan:
@@ -60,19 +55,19 @@ class ModelChecks(unittest.TestCase):
         lib = self.api
         with patch.object(lib.request, "urlopen") as get:
             with self.assertRaises(lib.Issue):
-                lib.ensure_models(dict(model="small", hub="local"))
+                lib.ensure_models(dict(model="qwen", hub="local"))
             get.assert_not_called()
 
     def fixture(self):
         lib = self.api
         data = b"PulseLab synthetic download fixture"
         lib.CATALOG = self.root / "catalog.json"
-        group = dict(id="small", title="test", folder="", links={
-            "openai": "https://openaipublic.azureedge.net/test/"
+        group = dict(id="align", title="test", folder="", links={
+            "hf": "https://huggingface.co/test/", "mirror": "https://hf-mirror.com/test/"
         }, files=[dict(name="small.pt", remote="small.pt", size=len(data),
                        sha256=hashlib.sha256(data).hexdigest())])
         lib.CATALOG.write_text(json.dumps([group]), encoding="utf-8")
-        return data, dict(model="small", hub="ms")
+        return data, dict(model="qwen", hub="ms")
 
     def test_download_resume_verify_reuse(self):
         data, opts = self.fixture()

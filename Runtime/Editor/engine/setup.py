@@ -1,4 +1,4 @@
-"""PulseLab 0.0.9 / single local Python child. Only public files in the bundled catalog can be requested."""
+"""PulseLab 0.0.17 / single local Python child. Only public files in the bundled catalog can be requested."""
 import os, sys, re, time, json, shutil, hashlib, tempfile, subprocess, traceback
 import urllib.request as request
 from urllib.error import HTTPError, URLError
@@ -54,16 +54,12 @@ def portable_check(job):
     tempfile.tempdir=str(HOME/'Cache/Temp')
 def sources(group,hub):
     if hub=='local':return []
-    if group['id']=='sofa':return ['github']
-    if group['id']=='bs':return ['hf','mirror'] if hub=='hf' else ['mirror','hf']
-    if group['id'] in ('small','large-v3'):return ['openai']
-    return {'ms':['ms','mirror','hf'],'mirror':['mirror','ms','hf'],'hf':['hf','mirror','ms']}[hub]
+    return ['hf','mirror'] if hub=='hf' else ['mirror','hf']
 def plan(opt):
     hub=opt.get('hub','ms')
     if hub not in ('ms','mirror','hf','local'):raise Issue('请选择有效的模型来源。')
-    groups=['asr','align'] if opt['model']=='qwen' else [opt['model']]
+    groups=['align']
     if opt.get('split'):groups.append('bs')
-    if opt.get('sofa'):groups.append('sofa')
     registry={m['id']:m for m in json.loads(CATALOG.read_text(encoding='utf-8-sig'))}
     for code in groups:
         if code not in registry:raise Issue('模型不在清单内。')
@@ -120,7 +116,7 @@ def transfer(item,key,url,position,count,base,total):
              done=base+n,total=total,current=n,size=size,speed=int(rate),filePercent=percent(n,size))
     status(offset,0)
     if offset<size:
-        headers={'User-Agent':'PulseLab/0.0.9','Accept-Encoding':'identity'}
+        headers={'User-Agent':'PulseLab/0.0.17','Accept-Encoding':'identity'}
         if offset:headers['Range']='bytes=%d-'%offset
         with request.urlopen(request.Request(url,headers=headers),timeout=42) as res:
             if urlsplit(res.geturl()).scheme!='https':raise Issue('下载连接不是 HTTPS')
@@ -218,8 +214,7 @@ def ensure_models(opt):
                 emit(line+'，即将重试 '+LABELS[attempts[j+1][0]],0,'retry')
                 time.sleep(.7)
         else:
-            note='也可暂时关闭「人声分离」后再识别。' if item['code']=='bs' else '请切换来源或按「手动安装」补齐文件。'
-            if item['code']=='sofa':note='可关闭「SOFA 精校」继续使用基础对齐。'
+            note='也可暂时关闭「人声分离」后再对齐。' if item['code']=='bs' else '请切换来源或按「手动安装」补齐文件。'
             raise Issue(item['remote']+' 下载失败。'+' / '.join(errors)+'。请将正确的文件放到 Models/'+item['dest'].relative_to(MODELS).as_posix()+'。'+note)
     emit('模型下载完成，已通过完整性校验',100,'ready')
 
@@ -263,6 +258,11 @@ def dependencies(cfg):
         return
     gpu=cfg.get('device')=='gpu'
     split=cfg.get('split',False)
+    if not split:
+        stage('检查 audio.cpp 音频处理组件')
+        if not ver('numpy') or not ver('av'):pip('numpy==1.26.4','av>=13,<18')
+        import numpy,av
+        return
     tv=ver('torch')
     cuda=gpu or '+cu128' in tv or (CFG/'cuda.ready').exists()
     tag='cu128' if cuda else 'cpu'
@@ -274,26 +274,13 @@ def dependencies(cfg):
         stage('安装 PyTorch · '+tag)
         pip('torch==2.8.0+'+tag,'torchaudio==2.8.0+'+tag,'torchvision==0.23.0+'+tag,index='https://download.pytorch.org/whl/'+tag)
     if cuda:(CFG/'cuda.ready').touch()
-    required=['numpy','av','soxr','numba']
-    installs=['numpy==1.26.4','setuptools<81','av>=13,<18','soxr','numba>=0.61,<0.64']
-    if model!='qwen':
-        required+=['openai-whisper','tiktoken']
-        installs+=['openai-whisper==20250625','tiktoken>=0.8.0']
-    if model=='qwen' or (CFG/'qwen.ready').exists():
-        required+=['qwen-asr','qwen-omni-utils','huggingface-hub','transformers','nagisa']
-        installs+=['qwen-asr==0.0.6','huggingface-hub>=0.34,<1.0','qwen-omni-utils==0.0.9']
-    if split:
-        required+=['onnx','onnxruntime-gpu']
-        installs+=['onnxruntime-gpu==1.24.4','onnx==1.19.1']
+    required=['numpy','av','soxr','onnx','onnxruntime-gpu']
+    installs=['numpy==1.26.4','setuptools<81','av>=13,<18','soxr','onnxruntime-gpu==1.24.4','onnx==1.19.1']
     if not all(map(ver,required)):
         stage('安装音频解码与推理组件')
         pip(*installs)
     stage('检查推理组件 · '+('GPU' if gpu else 'CPU'))
     import torch,av,soxr
-    if model!='qwen':import whisper
-    else:
-        from qwen_asr import Qwen3ASRModel
-        (CFG/'qwen.ready').touch()
     if split:import onnxruntime,onnx
     if gpu and not torch.cuda.is_available():raise Issue('CUDA 不可用。请更新 NVIDIA 驱动或选择 CPU，已下载模型仍可复用。')
 def prepare(job):

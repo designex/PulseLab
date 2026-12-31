@@ -1,17 +1,3 @@
-﻿PulseLab 0.0.9 • 可选构建说明
-
-一般使用请直接运行根目录的 PulseLab.exe，不需要构建工具。
-重编宿主需要安装有 .NET 8 或更高版本 SDK 和 .NET Framework 4.8 Targeting Pack 的 Windows 开发环境。
-在 Source 目录的 PowerShell 中运行 .\build.ps1，输出到 Source\build\PulseLab.exe。
-该脚本仅编译桌面外壳，使用随包提供的 WebView2 托管 DLL 作为引用和内嵌资源，无需还原 NuGet 包。
-将新宿主与 Runtime 文件夹放在同一层运行。编辑器源码直接位于 Runtime\Editor\app，识别脚本在 Runtime\Editor\engine。
-若更改依赖版本，应同步更改配置目录里的准备状态版本。分发新版本时，应使用干净运行库，切勿把用户草稿、日志和私有目录打入发行包。
-
-此版将同一 Microsoft.Web.WebView2 1.0.3537.50 的 Core 与 WinForms 托管库内嵌到宿主中。运行时直接使用内置副本。
-Runtime\Editor\WebView2Loader.dll 为原生 x64 组件，须与便携包保持一致。升级 SDK 请同步核对发布包来源、完整程序集标识和三个组件的校验值。
-
-模型清单位于 Runtime\Editor\app\models.json。更新权重时需要同步更新字节数和 SHA-256。下载源地址由本地清单指定。
-
-本次更新包含 process.py、lyric_sync.py、sofa.py 及 mandarin.json.gz，请同步部署整个 Runtime\Editor。SOFA 可选权重另行下载。见 Alignment-NOTICES.txt。
-
-导出模块位于 PulseLab.cs 的 VideoPlan 和 Studio 中，构建须保留 WebView2 双程序集资源。导出时请同步部署 Runtime\\Editor\\app 内的最新前端。
+PulseLab v0.0.22 · Windows x64
+请按仓库 docs/BUILD.md 准备两个运行组件压缩包，从仓库根目录运行 tools/assemble.py。
+脚本会在暂存目录调用 Source/build.ps1，并生成 dist/PulseLab/PulseLab.exe。

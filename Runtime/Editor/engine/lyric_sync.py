@@ -34,7 +34,7 @@ def weighted(ref,hyp,mandarin=True,seeds=None,times=None,breaks=None):
     """
     n=len(ref);m=len(hyp)
     if not n or not m:return {}
-    if n>7500 or m>15000 or n*m>86000000:raise ValueError('原文或识别结果过长，请分段校准。')
+    if n>7500 or m>15000 or n*m>86000000:raise ValueError('对齐文本过长，请分段校准。')
     alphabet={v:i for i,v in enumerate(set(ref+hyp))}
     ids=np.array([alphabet[v] for v in hyp],np.int32)
     if mandarin:
@@ -147,36 +147,7 @@ def rough(ref,toks,lang,old=None,detect=True):
         if old and old[k].get('start') is not None and abs(old[k]['start']-r['start'])>3:
             r.update(status='review',note='与原时间轴偏差超过 3 秒，请核对段落。')
         rows.append(r)
-    if not detect or not used:return rows
-    # Look for repeats and ad-libs inside unmatched audio gaps. Suggestions are opt-in.
-    sentences=sorted([(clean(s),s) for s in ref if len(clean(s))>=2],key=lambda u:-len(u[0]))
-    j=0;new=[]
-    while j<len(toks) and len(new)<500:
-        if j in used:j+=1;continue
-        h=j+1
-        while h<len(toks) and h not in used and toks[h][1]-toks[h-1][2]<2.8:h+=1
-        while j<h:
-            found=next(((plain,s) for plain,s in sentences if b.startswith(plain,j,h)),None)
-            if found:
-                plain,text=found;z=j+len(plain);kind='repeat'
-            else:
-                z=j+1
-                while z<h and z-j<22 and toks[z][1]-toks[z-1][2]<1.15 and not any(b.startswith(w,z,h) for w,_ in sentences):z+=1
-                text=''.join((' ' if m>j and toks[m][4] and toks[m][3].isascii() else '')+toks[m][3] for m in range(j,z))
-                kind='extra'
-            if z-j>1 or toks[z-1][2]-toks[j][1]>=.38:
-                new.append(dict(text=text,kind=kind,status='review',start=toks[j][1],end=toks[z-1][2],
-                           note='疑似重复演唱，确认后加入。' if found else '识别到原文之外的声音，可能是加唱或和声。确认后加入。',
-                           units=units_for(text,{p:p+j for p in range(min(len(chars(text)),z-j))},toks)))
-            j=z
-    if not new:return rows
-    result=[];i=0
-    for r in rows:
-        while r['start'] is not None and i<len(new) and new[i]['start']<r['start']:
-            result.append(new[i]);i+=1
-        result.append(r)
-    return result+new[i:]
-
+    return rows
 
 def frame_map(x,rate):
     # Short-time RMS envelope and normalized autocorrelation for voiced tails.
@@ -224,40 +195,6 @@ def acoustic(rows,x,rate,enabled):
                 if not clean(r['text'][u[-1]['j']:]):u[-1]['end']=r['end']
     return [round(float(v),3) for v in rise if enabled][:4000]
 
-def refine(rows,x,rate,aligner,language,announce):
-    limit=len(x)/rate
-    i=0;fails=0
-    while i<len(rows):
-        if rows[i].get('locked') or rows[i]['kind']=='extra':
-            i+=1;continue
-        def langs(s):
-            return 'English' if s.isascii() and any(v.isalpha() for v in s) else language
-        lang=langs(rows[i]['text'])
-        j=i+1
-        while j<len(rows) and j-i<10 and not rows[j].get('locked') and rows[j]['kind']!='extra' and langs(rows[j]['text'])==lang and rows[j]['end']-rows[i]['start']<32 and rows[j]['start']-rows[j-1]['end']<2.1:
-            j+=1
-        group=rows[i:j]
-        lo=max(0,rows[i]['start']-.68,(rows[i-1]['end']+rows[i]['start'])/2 if i else 0)
-        hi=min(limit,rows[j-1]['end']+.83,(rows[j]['start']+rows[j-1]['end'])/2 if j<len(rows) else limit)
-        announce('逐段对齐 · %d–%d / %d'%(i+1,j,len(rows)),84+11*i/len(rows))
-        i=j
-        try:
-            if hi-lo<.18:raise ValueError('片段过短')
-            text=' '.join(r['text'] for r in group)
-            marks=aligner.align(audio=(x[round(lo*rate):round(hi*rate)],rate),text=text,language=lang)[0]
-            flat=flatten([(lo+float(w.start_time),lo+float(w.end_time),w.text) for w in marks],hi)
-            out=rough([r['text'] for r in group],flat,'zh' if lang=='Chinese' else '',detect=False)
-            for r,n in zip(group,out):
-                if n['start'] is None or n['end']-n['start']<.07 or abs(n['start']-r['start'])>1.1 or abs(n['end']-r['end'])>1.6:
-                    r.update(status='review',note='两次定位结果有差异，保留初次时间。')
-                    continue
-                r.update(start=n['start'],end=n['end'],units=n['units'],method='forced')
-        except Exception as exc:
-            fails+=1
-            announce('局部校准回退 · '+type(exc).__name__,92)
-            for r in group:r.update(status='review',note='局部精对齐不可用，保留初次时间。')
-    return fails
-
 def finalize(rows,limit):
     previous=None
     for r in rows:
@@ -287,41 +224,85 @@ def shift(r,off):
     for u in [r]+r.get('units',[]):
         for key in ['start','end']:u[key]=round(float(u[key])+off,3)
 
-def align(ref,words,x,opt,engine,lang,announce,rate=16000):
+def windows(ref,x,rate,a,b,left,right):
+    # Split long spans at a low-energy point near a proportional line boundary.
+    # Repeated refrains can collapse onto one occurrence in a long context.
+    # Keep up to two cycles together, using a quiet gap near each predicted seam.
+    lines=[clean(v) for v in ref[a:b]]
+    period=next((k for k in range(1,min(16,len(lines)//3)+1)
+                 if len(lines)%k==0 and lines[k:]==lines[:-k] and any(lines[:k])),0)
+    if period and right-left>12:
+        cycles=len(lines)//period
+        cuts=[left]
+        for c in range(2,cycles,2):
+            center=left+(right-left)*c/cycles
+            pad=min(1.5,(right-left)/cycles*.22)
+            start=round((center-pad)*rate)
+            block=rate//20
+            n=int(2*pad*rate)//block
+            if n>=2:
+                z=x[start:start+n*block].reshape(n,block)
+                power=np.mean(z*z,axis=1)
+                score=power+np.mean(power)*.15*abs(np.linspace(-1,1,n))
+                center=(start+(int(np.argmin(score))+.5)*block)/rate
+            cuts.append(center)
+        cuts.append(right)
+        for k,(u,v) in enumerate(zip(cuts,cuts[1:])):
+            first=a+2*k*period
+            for m,n,lo,hi,_ in windows(ref,x,rate,first,min(b,first+2*period),u,v):
+                yield m,n,lo,hi,True
+        return
+    if right-left<=90.000001 and sum(len(v) for v in ref[a:b])<=800:
+        yield a,b,left,right,False
+        return
+    if b-a<2:raise ValueError('单行跨度过大，请分行或锁定相邻句后重试。')
+    weights=np.cumsum([max(1,len(clean(t))) for t in ref[a:b]])
+    k=int(np.argmin(abs(weights[:-1]-weights[-1]/2)))
+    j=a+k+1
+    mid=left+(right-left)*float(weights[k]/weights[-1])
+    margin=min(12.,(mid-left)*.2,(right-mid)*.2)
+    if margin>.4:
+        lo=round((mid-margin)*rate)
+        length=rate//4
+        data=x[lo:lo+int(2*margin*rate//length)*length].reshape(-1,length)
+        energy=np.mean(data**2,axis=1)
+        cost=energy+np.mean(energy)*.12*abs(np.linspace(-1,1,len(energy)))
+        mid=(lo+(int(np.argmin(cost))+.5)*length)/rate
+    for params in [(a,j,left,mid),(j,b,mid,right)]:
+        for m,n,u,v,_ in windows(ref,x,rate,*params):
+            yield m,n,u,v,True
+
+def align(ref,x,opt,engine,lang,announce,rate=16000):
     limit=len(x)/rate
-    clip=opt.get('clip')
-    off=float(clip[0]) if clip else 0
-    prev=opt.get('guide') or [{} for s in ref]
-    if len(prev)!=len(ref):raise ValueError('歌词与时间轴行数不一致。')
-    a=0;left=0;rows=[];toks=flatten(words,limit)
-    for k in range(len(ref)+1):
-        lock=prev[k] if k<len(ref) else None
+    off=(opt.get('clip') or [0])[0]
+    guide=opt.get('guide') or [{} for _ in ref]
+    if len(guide)!=len(ref):raise ValueError('歌词行数不匹配。')
+    rows=[];a=0;left=0
+    for b,lock in enumerate(guide+[None]):
         if lock is not None and not lock.get('locked'):continue
-        end=limit if lock is None else lock['start']
-        if end<left-.001:raise ValueError('锁定歌词的时间顺序有误。')
-        sliced=[tok for tok in toks if left<=(tok[1]+tok[2])/2<end]
-        if k>a:
-            block=rough(ref[a:k],sliced,opt['lang'],prev[a:k],not clip and opt.get('extras',True))
-            for r in block:
-                if 'idx' in r:r['idx']+=a
-            rows+=block
-        if lock is not None:
-            rows.append(dict(lock,idx=k,status='ok',kind='ref',text=ref[k],note='保留已锁定时间。',units=lock.get('units',[])))
-            left=lock['end']
-        a=k+1
-    for r in rows:
-        k=r.get('idx')
-        if k is not None:r['section']=prev[k].get('section','')
-    timed=[r for r in rows if r.get('start') is not None]
-    if clip and not timed and len(ref)==1 and engine is not None and np.max(abs(x))>.002:
-        rr=rows[0];rr.update(start=.05,end=max(.18,limit-.05),status='review',note='在所选区间尝试对齐，请试听。',method='candidate')
-        timed=[rr]
-    failed=0
-    if engine is not None and timed:failed=refine(timed,x,rate,engine,lang,announce)
-    if clip and timed and timed[0].get('method')=='candidate':
-        missing(timed[0]);timed=[]
+        right=lock['start'] if lock else limit
+        if not left<=right<=limit+.001 or (lock and not right<lock['end']<=limit+.001):
+            raise ValueError('请检查锁定句时间。')
+        if b>a:
+            for i,j,lo,hi,estimate in windows(ref,x,rate,a,b,left,right):
+                announce('逐字对齐 · 第 %d–%d 行 / %d'%(i+1,j,len(ref)),48+46*i/len(ref))
+                audio=x[round(lo*rate):round(hi*rate)]
+                marks=[]
+                text=' '.join(ref[i:j])
+                if len(audio)>=rate*.15 and np.max(abs(audio))>.0002 and clean(text):
+                    marks=engine.align(audio=(audio,rate),text=text,language=lang)[0]
+                tokens=flatten([(lo+float(w.start_time),lo+float(w.end_time),w.text) for w in marks],hi)
+                group=rough(ref[i:j],tokens,opt['lang'])
+                for k,r in enumerate(group,i):
+                    r.update(idx=k,section=guide[k].get('section',''),method='forced')
+                    if r['start'] is not None and (estimate or r['end']-r['start']<.10 or r['end']-r['start']>max(12,len(r['text'])*2)):
+                        r.update(status='review',note='分段估计或时长异常，请试听确认。')
+                    rows.append(r)
+        if lock:
+            rows.append(dict(lock,idx=b,status='ok',kind='ref',text=ref[b],units=lock.get('units',[])))
+            left=lock['end'];a=b+1
+    timed=[r for r in rows if r['start'] is not None]
     onsets=acoustic(timed,x,rate,opt.get('split') or opt.get('stem'))
     finalize(rows,limit)
     for r in rows:shift(r,off)
-    return dict(rows=rows,onsets=[round(v+off,3) for v in onsets],fallback=failed)
-
+    return dict(rows=rows,onsets=[round(v+off,3) for v in onsets])

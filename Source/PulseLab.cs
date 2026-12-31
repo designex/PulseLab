@@ -18,8 +18,8 @@ using Dict=System.Collections.Generic.Dictionary<string,object>;
 [assembly: AssemblyTitle("PulseLab")]
 [assembly: AssemblyProduct("PulseLab")]
 [assembly: AssemblyDescription("PulseLab 便携版 · 音乐可视化工作台")]
-[assembly: AssemblyVersion("0.0.9.0")]
-[assembly: AssemblyFileVersion("0.0.9.0")]
+[assembly: AssemblyVersion("0.0.22.0")]
+[assembly: AssemblyFileVersion("0.0.22.0")]
 
 static class Entry {
  internal static readonly string Home=Path.GetDirectoryName(Path.GetFullPath(typeof(Entry).Assembly.Location));
@@ -37,7 +37,7 @@ static class Entry {
  internal static bool Inside(string name){
   if(String.IsNullOrWhiteSpace(name)||!Path.IsPathRooted(name))return false;
   var full=Path.GetFullPath(name);
-  string prefix=Home.TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
+  string prefix=Home.TrimEnd(new char[] { Path.DirectorySeparatorChar })+Path.DirectorySeparatorChar;
   if(!full.StartsWith(prefix,CI)&&!String.Equals(full,Home,CI))return false;
   if(full.Substring(Path.GetPathRoot(full).Length).IndexOf(':')>=0)return false;
   for(string p=full;p!=null;p=Path.GetDirectoryName(p)){
@@ -84,7 +84,7 @@ static class Entry {
   foreach(string k in new[]{"VIRTUAL_ENV","CONDA_PREFIX","TRANSFORMERS_CACHE","IMAGEIO_FFMPEG_EXE","FFREPORT","PYTORCH_PRETRAINED_BERT_CACHE","PYTORCH_TRANSFORMERS_CACHE","NUMBA_DEBUG_CACHE","UV_CACHE_DIR","TORCH_LOGS_OUT"})env.Remove(k);
   string user=Path.Combine(Cache,"Home");
   env["USERPROFILE"]=env["HOME"]=user;
-  env["HOMEDRIVE"]=Path.GetPathRoot(user).TrimEnd(Path.DirectorySeparatorChar);
+  env["HOMEDRIVE"]=Path.GetPathRoot(user).TrimEnd(new char[] { Path.DirectorySeparatorChar });
   env["HOMEPATH"]=user.Substring(env["HOMEDRIVE"].Length);
   env["APPDATA"]=Path.Combine(Config,"Roaming");env["LOCALAPPDATA"]=Path.Combine(Cache,"Local");
   env["TEMP"]=env["TMP"]=env["TMPDIR"]=env["GRADIO_TEMP_DIR"]=Temp;
@@ -128,7 +128,7 @@ static class Entry {
  // the compiler. Nothing is read from a network, a project file or a configurable path.
  const string Core="Microsoft.Web.WebView2.Core", Forms="Microsoft.Web.WebView2.WinForms";
  const string Identity=", Version=1.0.3537.50, Culture=neutral, PublicKeyToken=2a8ab48044d2601e";
- internal const string Release="0.0.9";
+ internal const string Release="0.0.22";
  static readonly Lazy<Assembly> SdkCore=new Lazy<Assembly>(()=>EmbeddedSdk(Core,
     "e6c517412c245c0f0d65fc494d4f7bf883eba3cfd7023c3f66cc1fe774ec0a22"));
  static readonly Lazy<Assembly> SdkForms=new Lazy<Assembly>(()=>EmbeddedSdk(Forms,
@@ -157,7 +157,7 @@ static class Entry {
    var loader=Path.Combine(Bin,"WebView2Loader.dll");
    using(var f=File.OpenRead(loader)){
     if(Sha256(f)!="2f965e10aed3b356a408978a0e6d74eb86e3e722dd008fa9ad39f68884479e85")
-     throw new InvalidDataException(@"Runtime\Editor\WebView2Loader.dll 与 0.0.4 便携包不匹配。请从原包还原该文件。");
+     throw new InvalidDataException(@"Runtime\Editor\WebView2Loader.dll 与 0.0.22 便携包不匹配。请从原包还原该文件。");
    }
  }
  static string Stage="检查便携目录";
@@ -212,7 +212,8 @@ internal sealed class VideoPlan {
  internal readonly int W,H,Rate,Count,FrameBytes,BackW,BackH,BackBytes,SoundK;
  internal readonly string Codec,Choice,Speed;
  internal readonly bool Audio,LoopVideo;
- internal readonly double Duration,Bit;
+ internal readonly double Duration,Bit,Peak;
+ internal readonly bool Vbr;
  internal string Kind;
  internal bool Raw,Background;
  internal string LastError="";
@@ -235,6 +236,8 @@ internal sealed class VideoPlan {
   FrameBytes=W*H*4;
   Codec=Pick("codec","h264","hevc");Choice=Pick("encoder","auto","nvenc","qsv","amf","cpu");
   Speed=Pick("speed","fast","balanced","quality");Bit=N("bitrate",.15,400);
+  Vbr=d.ContainsKey("rateMode") && Pick("rateMode","legacy","vbr")=="vbr";
+  Peak=Vbr?N("peakMbps",Bit,400):Bit;
   Audio=Convert.ToBoolean(d["audio"]);SoundK=I("soundK",64,320);
   Background=Convert.ToBoolean(d["continuous"]);
   LoopVideo=!d.ContainsKey("videoLoop")||Convert.ToBoolean(d["videoLoop"]);
@@ -264,6 +267,14 @@ internal sealed class VideoPlan {
    if(Codec=="hevc")opt+=" -x265-params log-level=error:pools="+threads;
   }
   opt+=" -pix_fmt "+(kind=="cpu"?"yuv420p":"nv12")+" -b:v "+F(Math.Round(Bit*1000))+"k -g "+(Rate*2);
+  if(Vbr){
+   if(kind=="nvenc"){
+    opt+=" -rc vbr";
+    if(n>0)opt+=" -spatial-aq 1 -rc-lookahead "+(n==2?24:12)+" -multipass "+(n==2?"fullres":"qres");
+   }else if(kind=="amf")opt+=" -rc vbr_peak";
+   // QSV selects VBR when maxrate exceeds bitrate. x264/x265 use ABR with VBV.
+   opt+=" -maxrate "+F(Math.Round(Peak*1000))+"k -bufsize "+F(2*Math.Round(Peak*1000))+"k";
+  }
   return opt;
  }
  internal string Probe(string kind){
@@ -493,7 +504,7 @@ sealed class Studio:Form {
   }
   public void Check(){if(Stop)throw new Exception("已取消");}
  }
- static readonly string[] WeightDirs={"","Qwen3-ASR-1.7B","Qwen3-ForcedAligner-0.6B","SOFA"};
+ static readonly string[] WeightDirs={"","Qwen3-ForcedAligner-0.6B-GGUF"};
  public sealed class FileEntry {
   public string name {get;set;}
   public string remote {get;set;}
@@ -559,16 +570,16 @@ sealed class Studio:Form {
  Run Begin(Dict d,bool movie,bool only=false){
   if(job!=null)throw new Exception("上一项任务尚未结束。");
   string model=movie?"movie":S(d,"model"),dev=movie?"cpu":S(d,"device");
-  if(!movie&&(Array.IndexOf(new[]{"qwen","large-v3","small"},model)<0||(dev!="cpu"&&dev!="gpu")))throw new Exception("不支持的推理设置");
+  if(!movie&&(model!="qwen"||(dev!="cpu"&&dev!="gpu")))throw new Exception("不支持的推理设置");
   bool split=!movie&&Convert.ToBoolean(d["split"]);
-  string marker=Path.Combine(Entry.Config,(movie?"ready4-":"ready5-")+model+"-"+dev+(split?"-split":"")+".ok");
+  string marker=Path.Combine(Entry.Config,(movie?"ready4-":"ready17-")+model+"-"+dev+(split?"-split":"")+".ok");
   bool need=only||!File.Exists(marker)||!File.Exists(Path.Combine(pyDir,"python.exe"));
   if(movie)need|=Entry.Encoder()==null;
   else {
    if(Array.IndexOf(new[]{"ms","mirror","hf","local"},S(d,"hub"))<0)throw new Exception("不支持的模型来源。");
    if(split)need|=!File.Exists(Path.Combine(models,"bs-lean.onnx"));
    foreach(var g in Registry()){
-    if(g.id=="sofa"?!(d.ContainsKey("sofa")&&Convert.ToBoolean(d["sofa"])):g.id=="bs"?!split:model=="qwen"?(g.id!="asr"&&g.id!="align"):g.id!=model)continue;
+    if(g.id=="bs"?!split:g.id!="align")continue;
     foreach(var f in g.files){
      var path=WeightFile(g,f.name);
      if(g.id=="bs"&&!File.Exists(path))path=WeightFile(g,f.remote);
@@ -642,10 +653,8 @@ sealed class Studio:Form {
   await Ready(r);
   if(r.OnlyModels)return true;
   if(Convert.ToBoolean(r.Settings["split"]))await Python(r,"process.py","split "+Q(r.Folder));
-  await Python(r,"process.py","asr "+Q(r.Folder));
-  if(r.Settings.ContainsKey("sofa")&&Convert.ToBoolean(r.Settings["sofa"])){
-    await Python(r,"sofa.py",Q(r.Folder));
-  }
+  await Python(r,"process.py","align "+Q(r.Folder));
+
   return js.DeserializeObject(File.ReadAllText(Path.Combine(r.Folder,"result.json"),Encoding.UTF8));
  }
  string movieDir=Entry.Exports,lastMovieDir;
