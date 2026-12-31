@@ -1,0 +1,70 @@
+name: Publish PulseLab v0.0.22
+on:
+  push:
+    branches: [release/v0.0.22]
+permissions:
+  contents: write
+concurrency: pulselab-release-0-0-22
+jobs:
+  publish:
+    if: github.repository == 'designex/PulseLab'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0621dd440e591c3b06c2396941fdc089a3934403
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build and verify portable and update packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python tests/test_models.py
+          if ($LASTEXITCODE) {exit 1}
+          curl.exe -fsSL --retry 3 https://github.com/designex/PulseLab/releases/download/v0.0.9/PulseLab-v0.0.9-Windows-x64.zip -o base.zip
+          if ($LASTEXITCODE) {exit 1}
+          curl.exe -fsSL --retry 3 https://github.com/0xShug0/audio.cpp/releases/download/v0.9.10-preview/audio-v0.9.10-preview-bin-windows-x64-vulkan-portable.zip -o audio.zip
+          if ($LASTEXITCODE) {exit 1}
+          python tools/assemble.py base.zip audio.zip
+          if ($LASTEXITCODE) {exit 1}
+          @'
+          from pathlib import Path
+          import hashlib, zipfile
+          base = Path("dist/PulseLab")
+          version = "PulseLab-v0.0.22-"
+          update = ["PulseLab.exe","Runtime/Editor/app/index.html","使用说明.txt","SHA256.txt"]
+          sums = []
+          for suffix, files, root in [
+              ("Windows-x64", sorted(base.rglob("*")),base.parent),
+              ("Update-x64",[base/x for x in update],base)]:
+              name = version+suffix+".zip"
+              with zipfile.ZipFile(name,"w",zipfile.ZIP_DEFLATED,compresslevel=4) as z:
+                  for f in files: z.write(f,f.relative_to(root).as_posix())
+              with zipfile.ZipFile(name) as z:
+                  assert z.testzip() is None
+              with open(name,"rb") as f:
+                  sums.append(hashlib.file_digest(f,"sha256").hexdigest()+"  "+name)
+          Path("SHA256SUMS.txt").write_text("\n".join(sums)+"\n",encoding="utf-8")
+          '@ | python -
+          if ($LASTEXITCODE) {exit 1}
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          @'
+          ## Windows x64 便携版
+          首次安装或从 v0.0.9 等旧版本升级，请下载 **PulseLab-v0.0.22-Windows-x64.zip**，完整解压到可写目录，运行 PulseLab.exe。
+          **PulseLab-v0.0.22-Update-x64.zip 仅适用于 v0.0.21**。关闭程序并备份工程后，将更新包解压覆盖到原目录。模型按需下载。
+
+          ## 本次更新
+          - 跨过曲末的歌词块可直接从歌曲末端向左拖动。
+          - 选中歌词块后按 Delete 或点击剃刀旁的删除按钮，Ctrl+Z 撤销。
+          - 支持多句滚动与范围淡入淡出、文字预设、复古 CD V2、VBR 导出和 audio.cpp 逐字对齐。
+
+          [使用手册](https://github.com/designex/PulseLab/blob/v0.0.22/docs/GUIDE.md) · [构建说明](https://github.com/designex/PulseLab/blob/v0.0.22/docs/BUILD.md)
+          '@ | Set-Content release-notes.md -Encoding utf8
+          gh release create v0.0.22 PulseLab-v0.0.22-Windows-x64.zip PulseLab-v0.0.22-Update-x64.zip SHA256SUMS.txt --repo designex/PulseLab --target 0621dd440e591c3b06c2396941fdc089a3934403 --title "PulseLab v0.0.22 · Windows x64" --notes-file release-notes.md --latest
